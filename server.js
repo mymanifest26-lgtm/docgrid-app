@@ -35,7 +35,29 @@ const STRIPE_PRICE_BUSINESS = process.env.STRIPE_PRICE_BUSINESS || '';
 const stripe = STRIPE_SECRET_KEY ? new Stripe(STRIPE_SECRET_KEY) : null;
 const genai = GEMINI_API_KEY ? new GoogleGenAI({ apiKey: GEMINI_API_KEY }) : null;
 
-const FREE_SIGNUP_CREDITS = 3;
+const FREE_SIGNUP_CREDITS = 25;
+const FREE_GUEST_MAX_FILES = 2;
+const FREE_GUEST_MAX_PAGES = 10;
+const ADSENSE_CLIENT_ID = process.env.ADSENSE_CLIENT_ID || '';
+const guestRateMap = new Map();
+
+function checkGuestRateLimit(ip) {
+  const now = Date.now();
+  const windowMs = 60 * 60 * 1000;
+  const maxReqs = 25;
+  const entry = guestRateMap.get(ip) || [];
+  const recent = entry.filter((ts) => now - ts < windowMs);
+  if (recent.length >= maxReqs) {
+    guestRateMap.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  guestRateMap.set(ip, recent);
+  if (guestRateMap.size > 5000) {
+    guestRateMap.clear();
+  }
+  return true;
+}
 
 const PRESET_CONFIG = {
   invoices: {
@@ -176,7 +198,7 @@ async function ensureUserProfile(user) {
       ownerId: user.uid,
       delta: FREE_SIGNUP_CREDITS,
       type: 'signup_bonus',
-      description: 'Welcome bonus — 3 free document credits',
+      description: `Welcome bonus — ${FREE_SIGNUP_CREDITS} free document credits`,
       createdAt: now
     });
     return profile;
@@ -534,11 +556,151 @@ app.get('/api/status', (_req, res) => {
     digitalPdfReady: true,
     engine: genai ? 'vision' : 'digital_pdf',
     stripeReady: Boolean(stripe && (STRIPE_PRICE_STARTER || STRIPE_PRICE_PRO)),
-    freeCredits: FREE_SIGNUP_CREDITS
+    freeCredits: FREE_SIGNUP_CREDITS,
+    guestMaxFiles: FREE_GUEST_MAX_FILES,
+    guestMaxPages: FREE_GUEST_MAX_PAGES,
+    adsenseClientId: ADSENSE_CLIENT_ID
   });
 });
 
-// Bootstrap user profile & grant 3 free credits once on first sign-in
+// Zero-login instant sample preview (stateless — zero Firestore writes)
+app.post('/api/extract/sample-preview', (req, res) => {
+  const presetKey = PRESET_CONFIG[req.body?.preset] ? req.body.preset : 'invoices';
+  const sample = buildSampleBatch(presetKey);
+  const now = new Date().toISOString();
+  res.json({
+    id: `preview-${Date.now()}`,
+    isGuest: true,
+    ownerId: '',
+    title: sample.title,
+    preset: presetKey,
+    mode: 'sample',
+    fileCount: sample.summaryRows.length,
+    pageCount: sample.summaryRows.length,
+    warningCount: sample.warningCount,
+    totalAmount: sample.totalAmount,
+    currency: sample.currency,
+    columns: sample.columns,
+    summaryRowsJson: JSON.stringify(sample.summaryRows),
+    lineItemRowsJson: JSON.stringify(sample.lineItemRows),
+    summaryRows: sample.summaryRows,
+    lineItemRows: sample.lineItemRows,
+    createdAt: now,
+    updatedAt: now
+  });
+});
+
+// Zero-login free guest extraction for 1–2 digital PDFs (up to 10 pages, strictly in memory, zero Firestore writes)
+app.post('/api/extract/free', (req, res, next) => {
+  const ip = req.headers['x-forwarded-for']?.toString().split(',')[0].trim() || req.ip || 'unknown';
+  if (!checkGuestRateLimit(ip)) {
+    return res.status(429).json({
+      error: 'Hourly guest limit reached. Sign in with Google for 25 free credits and unlimited saved batches.'
+    });
+  }
+  upload.array('files', FREE_GUEST_MAX_FILES)(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({
+        error: `Free guest mode supports up to ${FREE_GUEST_MAX_FILES} PDFs at a time. Sign in with Google (25 free credits) for batches up to 25 files.`
+      });
+    }
+    next();
+  });
+}, async (req, res) => {
+  const files = req.files || [];
+  if (files.length === 0) {
+    return res.status(400).json({ error: 'Please upload 1–2 digital PDF files.' });
+  }
+  if (files.some((f) => f.mimetype !== 'application/pdf')) {
+    return res.status(422).json({
+      error: 'Free guest extraction supports text-based digital PDF files (invoices, receipts, bank statements, packing slips).'
+    });
+  }
+
+  const presetKey = PRESET_CONFIG[req.body?.preset] ? req.body.preset : 'invoices';
+  let customCols = [];
+  if (presetKey === 'custom' && req.body?.customColumns) {
+    try {
+      const parsed = JSON.parse(req.body.customColumns);
+      if (Array.isArray(parsed)) {
+        customCols = parsed.map((c) => String(c).trim()).filter(Boolean).slice(0, 15);
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+  }
+  const columns =
+    presetKey === 'custom' && customCols.length > 0
+      ? ['File_Name', ...customCols.filter((c) => c !== 'File_Name' && c !== 'Status_Flag'), 'Status_Flag']
+      : PRESET_CONFIG[presetKey].columns;
+
+  const pageCounts = await Promise.all(files.map((f) => countFilePages(f)));
+  const totalPages = pageCounts.reduce((acc, n) => acc + n, 0);
+  if (totalPages > FREE_GUEST_MAX_PAGES) {
+    return res.status(400).json({
+      code: 'GUEST_LIMIT_EXCEEDED',
+      error: `Free guest mode supports up to ${FREE_GUEST_MAX_PAGES} pages per run (${totalPages} pages detected). Sign in with Google to get 25 free credits!`
+    });
+  }
+
+  try {
+    const summaryRows = [];
+    const lineItemRows = [];
+    let warningCount = 0;
+    let readableCount = 0;
+
+    for (const file of files) {
+      const result = await extractPdfLocally(file, presetKey, columns, validateSummaryRow);
+      if (result.readable !== false) readableCount += 1;
+      summaryRows.push(result.row);
+      lineItemRows.push(...result.lineItems);
+      warningCount += result.warningCount;
+      file.buffer = Buffer.alloc(0);
+    }
+
+    if (readableCount === 0) {
+      return res.status(422).json({
+        code: 'SCANNED_PDF_NO_TEXT',
+        error:
+          'This PDF appears to be an image-only scan without selectable text. Try a digital PDF downloaded from your accounting app, supplier, or bank.'
+      });
+    }
+
+    const totalAmount = summaryRows.reduce((sum, r) => sum + toNumber(r.Total || r.Closing_Balance || r.Total_Qty), 0);
+    const currency = String(summaryRows.find((r) => r.Currency)?.Currency || 'USD').trim().slice(0, 12) || 'USD';
+    const now = new Date().toISOString();
+    const rawTitle =
+      files.length === 1
+        ? files[0].originalname
+        : `${PRESET_CONFIG[presetKey].label} (${files.length} files)`;
+
+    res.json({
+      id: `guest-${Date.now()}`,
+      isGuest: true,
+      ownerId: '',
+      title: String(rawTitle || 'Extracted PDF').trim().slice(0, 160),
+      preset: presetKey,
+      mode: 'ai',
+      fileCount: files.length,
+      pageCount: totalPages,
+      warningCount,
+      totalAmount: Number(totalAmount.toFixed(2)),
+      currency,
+      columns,
+      summaryRowsJson: JSON.stringify(summaryRows),
+      lineItemRowsJson: JSON.stringify(lineItemRows),
+      summaryRows,
+      lineItemRows,
+      createdAt: now,
+      updatedAt: now
+    });
+  } catch (err) {
+    console.error('Guest PDF extract error:', err);
+    res.status(500).json({ error: 'Unable to parse PDF right now. Please try another digital PDF.' });
+  }
+});
+
+// Bootstrap user profile & grant 25 free credits once on first sign-in
 app.post('/api/account/bootstrap', requireAuth, async (req, res) => {
   try {
     const profile = await ensureUserProfile(req.user);
@@ -796,6 +958,77 @@ app.post('/api/billing/checkout', requireAuth, async (req, res) => {
   }
 });
 
+// Clean legal pages required for AdSense & user transparency
+function renderLegalPage({ title, heading, bodyHtml, pathSlug }) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtmlAttr(title)}</title>
+  <link rel="canonical" href="${escapeHtmlAttr(CANONICAL_ORIGIN + pathSlug)}" />
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f7f5f0; color: #14171c; line-height: 1.65; }
+    main { max-width: 760px; margin: 40px auto; background: #fff; border: 1px solid #e2ddd3; border-radius: 12px; padding: 36px 32px; }
+    h1 { margin-top: 0; font-size: 1.9rem; }
+    h2 { margin-top: 26px; font-size: 1.15rem; }
+    a { color: #0e6b4e; }
+  </style>
+</head>
+<body>
+  <main>
+    <p><a href="/">← Back to DocGrid</a></p>
+    <h1>${heading}</h1>
+    ${bodyHtml}
+  </main>
+</body>
+</html>`;
+}
+
+app.get('/privacy', (_req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(
+    renderLegalPage({
+      title: 'Privacy Policy | DocGrid',
+      heading: 'Privacy Policy',
+      pathSlug: '/privacy',
+      bodyHtml: `
+        <p><strong>Effective Date:</strong> December 2026</p>
+        <h2>1. Zero Original File Retention</h2>
+        <p>DocGrid processes uploaded PDF invoices, receipts, bank statements, and packing slips strictly in temporary server memory. Original files are never written to disk or cloud storage and are discarded immediately after extraction finishes.</p>
+        <h2>2. Account Data &amp; Extraction History</h2>
+        <p>Guest extractions (1–2 digital PDFs) require no sign-in and store nothing on our servers. If you sign in with Google, we store your email address, credit balance, credit ledger, saved custom column templates, and extracted structured tables so you can revisit and edit them. You may delete any saved extraction batch or template at any time.</p>
+        <h2>3. Advertising &amp; Cookies</h2>
+        <p>To keep basic document conversion free, DocGrid may display third-party advertisements (such as Google AdSense) to non-Pro users. Third-party ad vendors may use cookies to serve relevant ads based on prior visits. You may opt out of personalized advertising through your Google Ads Settings, or upgrade to a paid Pro/Business plan for an ad-free experience.</p>
+        <h2>4. Contact</h2>
+        <p>Questions or data deletion requests: <a href="mailto:mymanifest26@gmail.com">mymanifest26@gmail.com</a>.</p>
+      `
+    })
+  );
+});
+
+app.get('/terms', (_req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.send(
+    renderLegalPage({
+      title: 'Terms of Service | DocGrid',
+      heading: 'Terms of Service',
+      pathSlug: '/terms',
+      bodyHtml: `
+        <p><strong>Effective Date:</strong> December 2026</p>
+        <h2>1. Service Description</h2>
+        <p>DocGrid provides automated document-to-spreadsheet conversion for business documents such as invoices, receipts, bank statements, and packing slips. Users are responsible for reviewing extracted figures before filing taxes, paying vendors, or importing into accounting software.</p>
+        <h2>2. Credits &amp; Refunds</h2>
+        <p>New signed-in accounts receive 25 free welcome credits. Paid credit packs and subscriptions are processed securely via Stripe. Credits consumed on unreadable image-only PDFs without a selectable text layer are refunded automatically.</p>
+        <h2>3. Acceptable Use</h2>
+        <p>You agree not to abuse rate limits, upload unlawful content, or attempt to interfere with service availability.</p>
+        <h2>4. Contact</h2>
+        <p>Support inquiries: <a href="mailto:mymanifest26@gmail.com">mymanifest26@gmail.com</a>.</p>
+      `
+    })
+  );
+});
+
 // SEO crawler endpoints: robots.txt & sitemap.xml
 app.get('/robots.txt', (_req, res) => {
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -804,10 +1037,13 @@ app.get('/robots.txt', (_req, res) => {
 
 app.get('/sitemap.xml', (_req, res) => {
   const lastmod = new Date().toISOString().slice(0, 10);
-  const urls = SEO_ROUTES_LIST.map((route) => {
-    const priority = route.path === '/' ? '1.0' : '0.8';
-    return `  <url>\n    <loc>${CANONICAL_ORIGIN}${route.path}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
-  }).join('\n');
+  const extraLegal = [{ path: '/privacy' }, { path: '/terms' }];
+  const urls = [...SEO_ROUTES_LIST, ...extraLegal]
+    .map((route) => {
+      const priority = route.path === '/' ? '1.0' : route.path === '/privacy' || route.path === '/terms' ? '0.4' : '0.8';
+      return `  <url>\n    <loc>${CANONICAL_ORIGIN}${route.path}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
+    })
+    .join('\n');
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
   res.send(
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`
@@ -864,6 +1100,10 @@ app.get('*', (req, res) => {
     }
   };
 
+  const adsenseTag = ADSENSE_CLIENT_ID
+    ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${escapeHtmlAttr(ADSENSE_CLIENT_ID)}" crossorigin="anonymous"></script>`
+    : '';
+
   const extraHeadTags = [
     `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
     `<meta property="og:type" content="website" />`,
@@ -873,6 +1113,7 @@ app.get('*', (req, res) => {
     `<meta name="twitter:card" content="summary" />`,
     `<meta name="twitter:title" content="${escapeHtmlAttr(route.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtmlAttr(route.description)}" />`,
+    adsenseTag,
     `<script type="application/ld+json">${JSON.stringify(appSchema)}</script>`,
     faqSchema ? `<script type="application/ld+json">${JSON.stringify(faqSchema)}</script>` : ''
   ]

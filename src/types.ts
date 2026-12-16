@@ -24,6 +24,7 @@ export interface LineItemRow {
 
 export interface ExtractionBatch {
   id: string;
+  isGuest?: boolean;
   ownerId: string;
   title: string;
   preset: PresetKey;

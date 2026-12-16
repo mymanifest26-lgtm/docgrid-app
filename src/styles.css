@@ -933,6 +933,45 @@ input {
   gap: 12px;
 }
 
+.sponsor-slot {
+  margin: 28px 0 12px;
+  padding: 16px 20px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.sponsor-label {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.sponsor-copy {
+  font-size: 0.86rem;
+  color: var(--ink-secondary);
+}
+
+.footer-legal-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.footer-legal-links a:hover {
+  color: var(--ink-primary);
+  text-decoration: underline;
+}
+
 .spin {
   animation: spin 1s linear infinite;
 }

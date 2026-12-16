@@ -370,12 +370,26 @@ export function App() {
 
   async function handleRunSample() {
     setBanner(null);
-    const activeUser = await requireSignedInUser();
-    if (!activeUser) return;
-
     setExtracting(true);
     try {
-      const token = await activeUser.getIdToken();
+      const currentUser = auth.currentUser;
+      if (!currentUser) {
+        const res = await fetch('/api/extract/sample-preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preset })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not load sample batch.');
+        loadBatchIntoGrid(data as ExtractionBatch);
+        setBanner({
+          type: 'success',
+          text: 'Instant sample loaded (no sign-in needed). Edit any cell inline or download Summary Excel/CSV free. Sign in with Google for 25 free credits, QuickBooks/Xero CSV & full Line_Items.'
+        });
+        return;
+      }
+
+      const token = await currentUser.getIdToken();
       const res = await fetch('/api/extract/sample', {
         method: 'POST',
         headers: {
@@ -391,7 +405,7 @@ export function App() {
       loadBatchIntoGrid(data as ExtractionBatch);
       setBanner({
         type: 'success',
-        text: 'Sample batch loaded (0 credits used). Click any cell to edit inline, fix highlighted flags, or export to 2-tab Excel.'
+        text: 'Sample batch loaded & saved (0 credits used). Click any cell to edit inline, fix highlighted flags, or export to 2-tab Excel.'
       });
     } catch (err) {
       setBanner({
@@ -406,12 +420,19 @@ export function App() {
   async function handleExtractFiles() {
     if (queuedFiles.length === 0) return;
     setBanner(null);
-    const activeUser = await requireSignedInUser();
-    if (!activeUser) return;
+
+    const currentUser = auth.currentUser;
+    const allDigitalPdfs = queuedFiles.every((f) => f.type === 'application/pdf');
+    const canRunGuestFree = !currentUser && queuedFiles.length <= 2 && allDigitalPdfs;
+
+    let activeUser: User | null = currentUser;
+    if (!canRunGuestFree) {
+      activeUser = await requireSignedInUser();
+      if (!activeUser) return;
+    }
 
     setExtracting(true);
     try {
-      const token = await activeUser.getIdToken();
       const form = new FormData();
       form.append('preset', preset);
       if (preset === 'custom') {
@@ -421,9 +442,16 @@ export function App() {
         form.append('files', file);
       }
 
-      const res = await fetch('/api/extract', {
+      const endpoint = activeUser ? '/api/extract' : '/api/extract/free';
+      const headers: Record<string, string> = {};
+      if (activeUser) {
+        const token = await activeUser.getIdToken();
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
         body: form
       });
       const data = await res.json();
@@ -437,10 +465,17 @@ export function App() {
       }
       setQueuedFiles([]);
       loadBatchIntoGrid(data as ExtractionBatch);
-      setBanner({
-        type: 'success',
-        text: `Extracted ${data.fileCount} file(s) (${data.pageCount} credit${data.pageCount > 1 ? 's' : ''}). Original uploads were discarded immediately.`
-      });
+      if (activeUser) {
+        setBanner({
+          type: 'success',
+          text: `Extracted ${data.fileCount} file(s) (${data.pageCount} credit${data.pageCount > 1 ? 's' : ''}). Original uploads were discarded immediately.`
+        });
+      } else {
+        setBanner({
+          type: 'success',
+          text: `Extracted ${data.fileCount} PDF(s) free with zero sign-in! Edit cells inline and export Summary Excel/CSV free, or sign in with Google for 25 free credits, QuickBooks/Xero CSV & full 2-tab Line_Items.`
+        });
+      }
     } catch (err) {
       setBanner({
         type: 'error',
@@ -475,6 +510,10 @@ export function App() {
 
   async function handleSaveEdits() {
     if (!activeBatch) return;
+    if (activeBatch.isGuest) {
+      await requireSignedInUser();
+      return;
+    }
     const activeUser = await requireSignedInUser();
     if (!activeUser) return;
 
@@ -698,16 +737,16 @@ export function App() {
           <p>{activeSeoRoute.subheadline}</p>
           <div className="trust-row">
             <span className="trust-item">
+              <Sparkles size={16} />
+              Free for 1–2 PDFs (no sign-in) • 25 free batch credits on Google Sign-In
+            </span>
+            <span className="trust-item">
               <ShieldCheck size={16} />
-              Zero file retention — original PDFs &amp; photos discarded immediately
+              Zero file retention — original PDFs discarded immediately
             </span>
             <span className="trust-item">
               <FileSpreadsheet size={16} />
-              2-tab Excel (.xlsx): Summary + Line Items
-            </span>
-            <span className="trust-item">
-              <Sparkles size={16} />
-              3 free credits on sign-in, no card required
+              2-tab Excel (.xlsx) + QuickBooks &amp; Xero CSV
             </span>
           </div>
         </section>
@@ -1076,16 +1115,20 @@ export function App() {
                     checked={includeLineItems}
                     onChange={(e) => setIncludeLineItems(e.target.checked)}
                   />
-                  Include Line_Items tab
+                  Include Line_Items tab {!user ? '(Sign in free)' : ''}
                 </label>
 
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() => {
+                  onClick={async () => {
                     if (activeSheet === 'summary') {
                       exportRowsToCsv(summaryRows, activeColumns, `${activeBatch.title}-summary`);
                     } else {
+                      if (!auth.currentUser) {
+                        const signed = await requireSignedInUser();
+                        if (!signed) return;
+                      }
                       exportRowsToCsv(
                         lineItemRows as unknown as Record<string, unknown>[],
                         [
@@ -1109,7 +1152,13 @@ export function App() {
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() => exportQuickBooksCsv(activeBatch.title, summaryRows, lineItemRows)}
+                  onClick={async () => {
+                    if (!auth.currentUser) {
+                      const signed = await requireSignedInUser();
+                      if (!signed) return;
+                    }
+                    exportQuickBooksCsv(activeBatch.title, summaryRows, lineItemRows);
+                  }}
                 >
                   <Download size={14} />
                   QuickBooks CSV
@@ -1118,7 +1167,13 @@ export function App() {
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() => exportXeroCsv(activeBatch.title, summaryRows, lineItemRows)}
+                  onClick={async () => {
+                    if (!auth.currentUser) {
+                      const signed = await requireSignedInUser();
+                      if (!signed) return;
+                    }
+                    exportXeroCsv(activeBatch.title, summaryRows, lineItemRows);
+                  }}
                 >
                   <Download size={14} />
                   Xero CSV
@@ -1127,18 +1182,22 @@ export function App() {
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  onClick={() =>
+                  onClick={async () => {
+                    if (includeLineItems && !auth.currentUser) {
+                      const signed = await requireSignedInUser();
+                      if (!signed) return;
+                    }
                     exportBatchToExcel(
                       activeBatch.title,
                       activeColumns,
                       summaryRows,
                       lineItemRows,
                       includeLineItems
-                    )
-                  }
+                    );
+                  }}
                 >
                   <FileSpreadsheet size={14} />
-                  Download Excel (.xlsx)
+                  {includeLineItems ? 'Download Excel (.xlsx)' : 'Summary Excel (.xlsx)'}
                 </button>
               </div>
             </div>
@@ -1347,10 +1406,32 @@ export function App() {
           </section>
         )}
 
+        {profile?.plan !== 'pro' && profile?.plan !== 'business' && (
+          <aside className="sponsor-slot" aria-label="Sponsored placement">
+            <div>
+              <span className="sponsor-label">Sponsored</span>
+              <div className="sponsor-copy">
+                Basic 1–2 PDF conversions stay 100% free thanks to ethical sponsors &amp; ads. Need
+                an ad-free workspace for monthly bookkeeping?
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => pricingRef.current?.scrollIntoView({ behavior: 'smooth' })}
+            >
+              Go Ad-Free with Pro
+            </button>
+          </aside>
+        )}
+
         <section ref={pricingRef} className="section-block" aria-label="Pricing">
           <div className="section-header">
-            <h2>Simple Credit Pricing</h2>
-            <p>1 credit = 1 PDF page or receipt photo. Start free with 3 credits.</p>
+            <h2>Free to Start. Pay Only for Volume.</h2>
+            <p>
+              Convert 1–2 PDFs free with zero sign-in, get 25 free batch credits on Google Sign-In,
+              or upgrade for high-volume &amp; ad-free exports.
+            </p>
           </div>
 
           <div className="pricing-grid">
@@ -1360,12 +1441,12 @@ export function App() {
                 <div className="price-amount">
                   $0 <span>forever</span>
                 </div>
-                <p className="price-desc">Verify extraction accuracy on your own documents first.</p>
+                <p className="price-desc">Instant 1–2 PDF Summary exports + generous welcome credits.</p>
                 <ul className="price-list">
-                  <li>3 free document credits on sign-in</li>
-                  <li>All 4 presets + custom columns</li>
-                  <li>2-tab Excel (.xlsx) &amp; CSV export</li>
-                  <li>Zero file retention</li>
+                  <li>Unlimited free 1–2 PDF Summary Excel/CSV</li>
+                  <li>25 free batch credits on Google Sign-In</li>
+                  <li>QuickBooks &amp; Xero CSV + 2-tab Line Items</li>
+                  <li>Zero file retention (ad-supported)</li>
                 </ul>
               </div>
               <button
@@ -1373,7 +1454,7 @@ export function App() {
                 className="btn btn-secondary"
                 onClick={() => requireSignedInUser()}
               >
-                {user ? 'Current Free Credits Ready' : 'Start with 3 Free Credits'}
+                {user ? '25 Welcome Credits Unlocked' : 'Claim 25 Free Credits'}
               </button>
             </div>
 
@@ -1387,7 +1468,7 @@ export function App() {
                 <ul className="price-list">
                   <li>30 document credits (never expire)</li>
                   <li>Up to 25 files per batch</li>
-                  <li>Inline math mismatch audit</li>
+                  <li>QuickBooks &amp; Xero accounting CSVs</li>
                   <li>No recurring subscription</li>
                 </ul>
               </div>
@@ -1410,9 +1491,9 @@ export function App() {
                 <p className="price-desc">Built for freelancers, small businesses, and bookkeepers.</p>
                 <ul className="price-list">
                   <li>100 document credits every month</li>
-                  <li>Saved custom column templates</li>
-                  <li>2-tab Summary + Line Items Excel</li>
-                  <li>Cancel anytime in 1 click</li>
+                  <li>100% ad-free workspace</li>
+                  <li>Saved custom column templates &amp; history</li>
+                  <li>2-tab Excel + QuickBooks &amp; Xero CSV</li>
                 </ul>
               </div>
               <button
@@ -1434,8 +1515,8 @@ export function App() {
                 <p className="price-desc">For accounting practices and operations teams handling volume.</p>
                 <ul className="price-list">
                   <li>350 document credits every month</li>
+                  <li>100% ad-free workspace</li>
                   <li>Unlimited saved custom templates</li>
-                  <li>Priority batch processing</li>
                   <li>Zero file retention guarantee</li>
                 </ul>
               </div>
@@ -1535,9 +1616,13 @@ export function App() {
 
           <div className="footer-bottom">
             <span>© {new Date().getFullYear()} DocGrid. Zero file retention document extraction.</span>
-            <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer">
-              XML Sitemap
-            </a>
+            <div className="footer-legal-links">
+              <a href="/privacy">Privacy Policy</a>
+              <a href="/terms">Terms of Service</a>
+              <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer">
+                XML Sitemap
+              </a>
+            </div>
           </div>
         </div>
       </footer>
