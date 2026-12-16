@@ -9,6 +9,7 @@ import Stripe from 'stripe';
 import { initializeApp as initializeAdminApp, getApps } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { getFirestore as getAdminFirestore, FieldValue } from 'firebase-admin/firestore';
+import { extractPdfLocally } from './lib/localPdfExtractor.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -530,6 +531,8 @@ app.get('/api/status', (_req, res) => {
   res.json({
     ok: true,
     aiReady: Boolean(genai),
+    digitalPdfReady: true,
+    engine: genai ? 'vision' : 'digital_pdf',
     stripeReady: Boolean(stripe && (STRIPE_PRICE_STARTER || STRIPE_PRICE_PRO)),
     freeCredits: FREE_SIGNUP_CREDITS
   });
@@ -585,7 +588,7 @@ app.post('/api/extract/sample', requireAuth, async (req, res) => {
   }
 });
 
-// Real batch AI document extraction with atomic credit deduction & zero file retention
+// Real batch document extraction (Gemini Vision when configured, or zero-cost Digital PDF engine) with atomic credit deduction & zero file retention
 app.post('/api/extract', requireAuth, (req, res, next) => {
   upload.array('files', 25)(req, res, (err) => {
     if (err) {
@@ -600,11 +603,14 @@ app.post('/api/extract', requireAuth, (req, res, next) => {
   }
 
   if (!genai) {
-    return res.status(503).json({
-      code: 'AI_KEY_REQUIRED',
-      error:
-        'Live document vision extraction requires GEMINI_API_KEY to be configured on the server. You can test the full workflow right now using "Load Sample Batch".'
-    });
+    const imageFiles = files.filter((f) => f.mimetype.startsWith('image/'));
+    if (imageFiles.length > 0) {
+      return res.status(422).json({
+        code: 'VISION_NOT_ENABLED',
+        error:
+          'Photo/image OCR is not enabled yet. Please upload text-based PDF documents (invoices, receipts, bank statements, packing slips) to extract immediately.'
+      });
+    }
   }
 
   const presetKey = PRESET_CONFIG[req.body?.preset] ? req.body.preset : 'invoices';
@@ -669,14 +675,32 @@ app.post('/api/extract', requireAuth, (req, res, next) => {
     const summaryRows = [];
     const lineItemRows = [];
     let warningCount = 0;
+    let readableCount = 0;
 
     for (const file of files) {
-      const result = await extractSingleFileWithGemini(file, presetKey, columns);
+      const result = genai
+        ? await extractSingleFileWithGemini(file, presetKey, columns)
+        : await extractPdfLocally(file, presetKey, columns, validateSummaryRow);
+      if (result.readable !== false) readableCount += 1;
       summaryRows.push(result.row);
       lineItemRows.push(...result.lineItems);
       warningCount += result.warningCount;
       // Clear file buffer immediately after processing each document
       file.buffer = Buffer.alloc(0);
+    }
+
+    if (!genai && readableCount === 0) {
+      await grantCreditsAtomic({
+        uid: req.user.uid,
+        creditsToAdd: totalPages,
+        type: 'refund',
+        description: `Automatic credit refund — scanned image PDF without text layer (${totalPages} credits)`
+      });
+      return res.status(422).json({
+        code: 'SCANNED_PDF_NO_TEXT',
+        error:
+          'These PDFs appear to be image-only scans without selectable text. Your credits have been refunded. Please upload digital text-based PDFs (e.g. invoices or statements downloaded from your accounting tool or bank).'
+      });
     }
 
     const totalAmount = summaryRows.reduce((sum, r) => sum + toNumber(r.Total || r.Closing_Balance || r.Total_Qty), 0);

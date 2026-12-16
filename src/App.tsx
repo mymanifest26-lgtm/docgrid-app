@@ -737,12 +737,11 @@ export function App() {
         )}
 
         {aiReady === false && (
-          <div className="alert-banner warning" role="status">
+          <div className="alert-banner" role="status">
             <span>
-              <strong>Preview Mode:</strong> Live PDF/photo vision extraction is waiting for a server{' '}
-              <code>GEMINI_API_KEY</code>. Use <strong>{activePresetDef.sampleLabel}</strong> below to
-              test the full extraction table, inline math audit, history saving, and 2-tab Excel export
-              right now.
+              <strong>Digital PDF Extraction Active:</strong> Upload text-based PDF invoices, receipts,
+              bank statements, or packing slips to extract straight to 2-tab Excel. (Photo OCR coming
+              soon.)
             </span>
           </div>
         )}
