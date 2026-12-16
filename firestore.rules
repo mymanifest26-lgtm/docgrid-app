@@ -47,7 +47,7 @@ rules_version = '2';
 // Fields:
 //   - ownerId: string (required, immutable, size <= 128)
 //   - name: string (required, size 1..80)
-//   - columns: list<string> (required, size 1..15)
+//   - columns: list<string> (required, size 1..15, each string 1..60 chars, unique)
 //   - createdAt: string (required, immutable, size <= 64)
 //   - updatedAt: string (required, size <= 64)
 //
@@ -98,15 +98,34 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
-    function isValidPreset(preset) {
-      return preset is string && preset in ['invoices', 'receipts', 'bank_statements', 'packing_slips', 'custom'];
+    function isValidColumnEntry(cols, idx) {
+      return cols.size() <= idx
+        || (cols[idx] is string && cols[idx].size() > 0 && cols[idx].size() <= 60);
     }
 
-    function isValidMode(mode) {
-      return mode is string && mode in ['ai', 'sample'];
+    function areValidSchemaColumns(cols) {
+      return cols is list
+        && cols.size() >= 1
+        && cols.size() <= 15
+        && cols.toSet().size() == cols.size()
+        && isValidColumnEntry(cols, 0)
+        && isValidColumnEntry(cols, 1)
+        && isValidColumnEntry(cols, 2)
+        && isValidColumnEntry(cols, 3)
+        && isValidColumnEntry(cols, 4)
+        && isValidColumnEntry(cols, 5)
+        && isValidColumnEntry(cols, 6)
+        && isValidColumnEntry(cols, 7)
+        && isValidColumnEntry(cols, 8)
+        && isValidColumnEntry(cols, 9)
+        && isValidColumnEntry(cols, 10)
+        && isValidColumnEntry(cols, 11)
+        && isValidColumnEntry(cols, 12)
+        && isValidColumnEntry(cols, 13)
+        && isValidColumnEntry(cols, 14);
     }
 
-    function isValidExtractionBatch(data) {
+    function isValidExtractionEdit(data) {
       return hasRequiredFields(data, [
           'ownerId',
           'title',
@@ -139,19 +158,10 @@ service cloud.firestore {
           'createdAt',
           'updatedAt'
         ])
-        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
-        && data.title is string && data.title.size() > 0 && data.title.size() <= 160
-        && isValidPreset(data.preset)
-        && isValidMode(data.mode)
-        && data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 50
-        && data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 500
         && data.warningCount is int && data.warningCount >= 0 && data.warningCount <= 1000
         && data.totalAmount is number
-        && data.currency is string && data.currency.size() > 0 && data.currency.size() <= 12
-        && data.columns is list && data.columns.size() >= 1 && data.columns.size() <= 20
         && data.summaryRowsJson is string && data.summaryRowsJson.size() <= 200000
         && data.lineItemRowsJson is string && data.lineItemRowsJson.size() <= 300000
-        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
     }
 
@@ -160,8 +170,7 @@ service cloud.firestore {
         && hasOnlyAllowedFields(data, ['ownerId', 'name', 'columns', 'createdAt', 'updatedAt'])
         && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
-        && data.columns is list && data.columns.size() >= 1 && data.columns.size() <= 15
-        && data.columns.toSet().size() == data.columns.size()
+        && areValidSchemaColumns(data.columns)
         && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
         && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
     }
@@ -182,7 +191,7 @@ service cloud.firestore {
       allow create: if false;
       allow update: if isAuthenticated()
         && resource.data.ownerId == request.auth.uid
-        && isValidExtractionBatch(request.resource.data)
+        && isValidExtractionEdit(request.resource.data)
         && areImmutableFieldsUnchanged([
           'ownerId',
           'title',

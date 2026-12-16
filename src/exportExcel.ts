@@ -98,3 +98,131 @@ export function exportRowsToCsv(
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Exports extracted invoices/receipts into QuickBooks Online Bill/Expense import CSV format.
+ */
+export function exportQuickBooksCsv(
+  title: string,
+  summaryRows: SummaryRow[],
+  lineItemRows: LineItemRow[]
+): void {
+  const headers = [
+    'BillNo',
+    'Supplier',
+    'BillDate',
+    'DueDate',
+    'Currency',
+    'LineDescription',
+    'LineAmount',
+    'LineTaxAmount',
+    'TotalAmount'
+  ];
+
+  const rows: Record<string, string>[] = [];
+  for (const doc of summaryRows) {
+    const docRef = doc.Invoice_Number || doc.Order_Number || doc.Document_Number || doc.File_Name || '';
+    const supplier = doc.Vendor || doc.Merchant || doc.Provider || doc.Bank_Name || '';
+    const billDate = doc.Invoice_Date || doc.Date || doc.Ship_Date || '';
+    const dueDate = doc.Due_Date || billDate;
+    const currency = doc.Currency || 'USD';
+    const matchingLines = lineItemRows.filter((li) => li.File_Name === doc.File_Name);
+
+    if (matchingLines.length > 0) {
+      matchingLines.forEach((li, idx) => {
+        rows.push({
+          BillNo: docRef,
+          Supplier: supplier,
+          BillDate: billDate,
+          DueDate: dueDate,
+          Currency: currency,
+          LineDescription: li.Description || doc.Category || 'Imported Line',
+          LineAmount: li.Line_Total || li.Unit_Price || '0.00',
+          LineTaxAmount: idx === 0 ? doc.Tax || '0.00' : '0.00',
+          TotalAmount: idx === 0 ? doc.Total || '' : ''
+        });
+      });
+    } else {
+      rows.push({
+        BillNo: docRef,
+        Supplier: supplier,
+        BillDate: billDate,
+        DueDate: dueDate,
+        Currency: currency,
+        LineDescription: doc.Category || doc.File_Name || 'Document Total',
+        LineAmount: doc.Subtotal || doc.Total || '0.00',
+        LineTaxAmount: doc.Tax || '0.00',
+        TotalAmount: doc.Total || ''
+      });
+    }
+  }
+
+  exportRowsToCsv(rows, headers, `${title}-quickbooks`);
+}
+
+/**
+ * Exports extracted invoices/receipts into Xero Bills import CSV format.
+ */
+export function exportXeroCsv(
+  title: string,
+  summaryRows: SummaryRow[],
+  lineItemRows: LineItemRow[]
+): void {
+  const headers = [
+    '*ContactName',
+    '*InvoiceNumber',
+    '*InvoiceDate',
+    '*DueDate',
+    'Currency',
+    '*Description',
+    '*Quantity',
+    '*UnitAmount',
+    '*AccountCode',
+    '*TaxType',
+    'TaxAmount'
+  ];
+
+  const rows: Record<string, string>[] = [];
+  for (const doc of summaryRows) {
+    const contact = doc.Vendor || doc.Merchant || doc.Provider || doc.Bank_Name || 'Unknown Supplier';
+    const invNo = doc.Invoice_Number || doc.Document_Number || doc.File_Name || '';
+    const invDate = doc.Invoice_Date || doc.Date || doc.Ship_Date || '';
+    const dueDate = doc.Due_Date || invDate;
+    const currency = doc.Currency || 'USD';
+    const matchingLines = lineItemRows.filter((li) => li.File_Name === doc.File_Name);
+
+    if (matchingLines.length > 0) {
+      matchingLines.forEach((li, idx) => {
+        rows.push({
+          '*ContactName': contact,
+          '*InvoiceNumber': invNo,
+          '*InvoiceDate': invDate,
+          '*DueDate': dueDate,
+          Currency: currency,
+          '*Description': li.Description || 'Imported Line',
+          '*Quantity': li.Quantity || '1',
+          '*UnitAmount': li.Unit_Price || li.Line_Total || '0.00',
+          '*AccountCode': '400',
+          '*TaxType': Number(doc.Tax || 0) > 0 ? 'Tax on Purchases' : 'Tax Exempt',
+          TaxAmount: idx === 0 ? doc.Tax || '0.00' : '0.00'
+        });
+      });
+    } else {
+      rows.push({
+        '*ContactName': contact,
+        '*InvoiceNumber': invNo,
+        '*InvoiceDate': invDate,
+        '*DueDate': dueDate,
+        Currency: currency,
+        '*Description': doc.Category || doc.File_Name || 'Imported Document',
+        '*Quantity': '1',
+        '*UnitAmount': doc.Subtotal || doc.Total || '0.00',
+        '*AccountCode': '400',
+        '*TaxType': Number(doc.Tax || 0) > 0 ? 'Tax on Purchases' : 'Tax Exempt',
+        TaxAmount: doc.Tax || '0.00'
+      });
+    }
+  }
+
+  exportRowsToCsv(rows, headers, `${title}-xero`);
+}

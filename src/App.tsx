@@ -41,7 +41,12 @@ import {
   signOutUser
 } from './firebase';
 import { getSeoRoute, PRESET_LIST, PRESETS, SEO_ROUTES } from './presets';
-import { exportBatchToExcel, exportRowsToCsv } from './exportExcel';
+import {
+  exportBatchToExcel,
+  exportQuickBooksCsv,
+  exportRowsToCsv,
+  exportXeroCsv
+} from './exportExcel';
 import type {
   CreditTransaction,
   CustomSchema,
@@ -822,13 +827,14 @@ export function App() {
                   <input
                     type="text"
                     className="text-input"
+                    maxLength={60}
                     placeholder="Add column (e.g. PO_Number)"
                     value={newColName}
                     onChange={(e) => setNewColName(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && newColName.trim()) {
-                        const clean = newColName.trim().replace(/\s+/g, '_');
-                        if (!customCols.includes(clean)) {
+                        const clean = newColName.trim().replace(/\s+/g, '_').slice(0, 60);
+                        if (clean && !customCols.includes(clean)) {
                           setCustomCols((prev) => [...prev, clean].slice(0, 15));
                         }
                         setNewColName('');
@@ -839,7 +845,7 @@ export function App() {
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={() => {
-                      const clean = newColName.trim().replace(/\s+/g, '_');
+                      const clean = newColName.trim().replace(/\s+/g, '_').slice(0, 60);
                       if (clean && !customCols.includes(clean)) {
                         setCustomCols((prev) => [...prev, clean].slice(0, 15));
                       }
@@ -852,6 +858,7 @@ export function App() {
                   <input
                     type="text"
                     className="text-input"
+                    maxLength={80}
                     placeholder="Template name to save..."
                     value={schemaName}
                     onChange={(e) => setSchemaName(e.target.value)}
@@ -1097,6 +1104,24 @@ export function App() {
                 >
                   <Download size={14} />
                   Export CSV
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => exportQuickBooksCsv(activeBatch.title, summaryRows, lineItemRows)}
+                >
+                  <Download size={14} />
+                  QuickBooks CSV
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => exportXeroCsv(activeBatch.title, summaryRows, lineItemRows)}
+                >
+                  <Download size={14} />
+                  Xero CSV
                 </button>
 
                 <button
