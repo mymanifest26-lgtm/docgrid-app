@@ -649,6 +649,15 @@ input {
 
 .cell-input.mono {
   font-family: var(--font-mono);
+  min-width: 92px;
+}
+
+.cell-input.wide {
+  min-width: 185px;
+}
+
+.cell-input.desc {
+  min-width: 290px;
 }
 
 .cell-input:hover {

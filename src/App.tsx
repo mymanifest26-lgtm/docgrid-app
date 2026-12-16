@@ -946,9 +946,10 @@ export function App() {
               <div className="dropzone-icon">
                 <Upload size={22} />
               </div>
-              <h2>Drop up to 25 PDF or photo {activePresetDef.label.toLowerCase()} here</h2>
+              <h2>Drop your PDF {activePresetDef.label.toLowerCase()} here</h2>
               <p>
-                PDF, JPG, PNG, or WEBP (max 15 MB per file) • 1 credit per page • Columns:{' '}
+                1–2 digital PDFs free (no sign-in) • Up to 25 files per batch with 25 free credits •
+                Columns:{' '}
                 <code>
                   {(preset === 'custom' ? customCols : activePresetDef.columns)
                     .filter((c) => c !== 'File_Name' && c !== 'Status_Flag')
@@ -963,15 +964,7 @@ export function App() {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Upload size={16} />
-                  Select Files
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={extracting}
-                  onClick={handleRunSample}
-                >
-                  {activePresetDef.sampleLabel}
+                  Select PDF Files
                 </button>
               </div>
             </div>
@@ -1232,11 +1225,20 @@ export function App() {
                                 </td>
                               );
                             }
+                            const isWide =
+                              col === 'File_Name' ||
+                              col === 'Vendor' ||
+                              col === 'Merchant' ||
+                              col === 'Bank_Name' ||
+                              col === 'Sender' ||
+                              col === 'Receiver' ||
+                              col === 'Statement_Period' ||
+                              col === 'Provider';
                             return (
                               <td key={col}>
                                 <input
                                   type="text"
-                                  className={`cell-input ${NUMERIC_COLUMNS.has(col) ? 'mono' : ''}`}
+                                  className={`cell-input ${NUMERIC_COLUMNS.has(col) ? 'mono' : ''} ${isWide ? 'wide' : ''}`}
                                   value={row[col] ?? ''}
                                   onChange={(e) =>
                                     handleSummaryCellChange(rowIdx, col, e.target.value)
@@ -1282,8 +1284,7 @@ export function App() {
                           <td>
                             <input
                               type="text"
-                              className="cell-input"
-                              style={{ minWidth: 220 }}
+                              className="cell-input desc"
                               value={item.Description}
                               onChange={(e) =>
                                 handleLineCellChange(rowIdx, 'Description', e.target.value)
