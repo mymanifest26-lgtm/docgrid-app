@@ -1,0 +1,99 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Server-managed account profile storing credit balance and subscription tier",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "credits": { "type": "integer" },
+        "plan": { "type": "string", "pattern": "^(free|starter|pro|business)$" },
+        "stripeCustomerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "email", "credits", "plan", "createdAt", "updatedAt"]
+    },
+    "ExtractionBatch": {
+      "title": "Extraction Batch",
+      "description": "Structured summary and line-item tables extracted from uploaded documents with zero original file retention",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "preset": { "type": "string", "pattern": "^(invoices|receipts|bank_statements|packing_slips|custom)$" },
+        "mode": { "type": "string", "pattern": "^(ai|sample)$" },
+        "fileCount": { "type": "integer" },
+        "pageCount": { "type": "integer" },
+        "warningCount": { "type": "integer" },
+        "totalAmount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 12 },
+        "columns": { "type": "array", "items": { "type": "string", "maxLength": 80 } },
+        "summaryRowsJson": { "type": "string", "maxLength": 200000 },
+        "lineItemRowsJson": { "type": "string", "maxLength": 300000 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "preset",
+        "mode",
+        "fileCount",
+        "pageCount",
+        "warningCount",
+        "columns",
+        "summaryRowsJson",
+        "lineItemRowsJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CreditTransaction": {
+      "title": "Credit Transaction",
+      "description": "Server-managed audit ledger of credit grants, deductions, and refunds",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "delta": { "type": "integer" },
+        "type": { "type": "string", "pattern": "^(signup_bonus|extraction|refund|pack_purchase|pro_subscription)$" },
+        "description": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "delta", "type", "description", "createdAt"]
+    },
+    "CustomSchema": {
+      "title": "Custom Extraction Schema",
+      "description": "User-saved reusable column template for custom document extraction",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 80 },
+        "columns": { "type": "array", "items": { "type": "string", "maxLength": 60 } },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "name", "columns", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/userProfiles/{uid}": {
+      "schema": "UserProfile",
+      "description": "Server-managed user credit balance and subscription state"
+    },
+    "/extractions/{extractionId}": {
+      "schema": "ExtractionBatch",
+      "description": "User-owned structured extraction batches editable and deletable by owner"
+    },
+    "/creditTransactions/{txId}": {
+      "schema": "CreditTransaction",
+      "description": "Server-managed immutable credit ledger readable only by owner"
+    },
+    "/customSchemas/{schemaId}": {
+      "schema": "CustomSchema",
+      "description": "User-saved custom extraction column templates"
+    }
+  }
+}

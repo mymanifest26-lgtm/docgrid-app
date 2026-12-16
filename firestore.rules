@@ -1,0 +1,228 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+// Collection: userProfiles
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable, size <= 128)
+//   - email: string (required, size <= 254)
+//   - displayName: string (optional, size <= 120)
+//   - credits: int (required, >= 0)
+//   - plan: string (required, enum: free|starter|pro|business)
+//   - stripeCustomerId: string (optional, size <= 128)
+//   - createdAt: string (required, immutable, size <= 64)
+//   - updatedAt: string (required, size <= 64)
+//
+// Collection: extractions
+// Document ID: auto-generated extractionId
+// Fields:
+//   - ownerId: string (required, immutable, size <= 128)
+//   - title: string (required, immutable, size <= 160)
+//   - preset: string (required, immutable, enum: invoices|receipts|bank_statements|packing_slips|custom)
+//   - mode: string (required, immutable, enum: ai|sample)
+//   - fileCount: int (required, immutable, 1..50)
+//   - pageCount: int (required, immutable, 1..500)
+//   - warningCount: int (required, 0..1000)
+//   - totalAmount: number (required)
+//   - currency: string (required, immutable, size <= 12)
+//   - columns: list<string> (required, immutable, size 1..20)
+//   - summaryRowsJson: string (required, size <= 200000)
+//   - lineItemRowsJson: string (required, size <= 300000)
+//   - createdAt: string (required, immutable, size <= 64)
+//   - updatedAt: string (required, size <= 64)
+//
+// Collection: creditTransactions
+// Document ID: auto-generated txId
+// Fields:
+//   - ownerId: string (required, immutable, size <= 128)
+//   - delta: int (required)
+//   - type: string (required, enum: signup_bonus|extraction|refund|pack_purchase|pro_subscription)
+//   - description: string (required, size <= 240)
+//   - createdAt: string (required, immutable, size <= 64)
+//
+// Collection: customSchemas
+// Document ID: auto-generated schemaId
+// Fields:
+//   - ownerId: string (required, immutable, size <= 128)
+//   - name: string (required, size 1..80)
+//   - columns: list<string> (required, size 1..15)
+//   - createdAt: string (required, immutable, size <= 64)
+//   - updatedAt: string (required, size <= 64)
+//
+// ===============================================================
+// Access Matrix
+// ===============================================================
+// Collection: userProfiles/{uid}
+//   get:    owner (request.auth.uid == uid)
+//   list:   none (denied)
+//   create/update/delete: server only (Firebase Admin SDK)
+//
+// Collection: extractions/{extractionId}
+//   get/list: owner (resource.data.ownerId == request.auth.uid)
+//   create:   server only (Firebase Admin SDK after credit reservation)
+//   update:   owner -> only [summaryRowsJson, lineItemRowsJson, warningCount, totalAmount, updatedAt]
+//   delete:   owner (resource.data.ownerId == request.auth.uid)
+//
+// Collection: creditTransactions/{txId}
+//   get/list: owner (resource.data.ownerId == request.auth.uid)
+//   create/update/delete: server only (Firebase Admin SDK)
+//
+// Collection: customSchemas/{schemaId}
+//   get/list: owner (resource.data.ownerId == request.auth.uid)
+//   create:   owner (request.resource.data.ownerId == request.auth.uid)
+//   update:   owner -> only [name, columns, updatedAt]
+//   delete:   owner (resource.data.ownerId == request.auth.uid)
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidPreset(preset) {
+      return preset is string && preset in ['invoices', 'receipts', 'bank_statements', 'packing_slips', 'custom'];
+    }
+
+    function isValidMode(mode) {
+      return mode is string && mode in ['ai', 'sample'];
+    }
+
+    function isValidExtractionBatch(data) {
+      return hasRequiredFields(data, [
+          'ownerId',
+          'title',
+          'preset',
+          'mode',
+          'fileCount',
+          'pageCount',
+          'warningCount',
+          'totalAmount',
+          'currency',
+          'columns',
+          'summaryRowsJson',
+          'lineItemRowsJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && hasOnlyAllowedFields(data, [
+          'ownerId',
+          'title',
+          'preset',
+          'mode',
+          'fileCount',
+          'pageCount',
+          'warningCount',
+          'totalAmount',
+          'currency',
+          'columns',
+          'summaryRowsJson',
+          'lineItemRowsJson',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+        && isValidPreset(data.preset)
+        && isValidMode(data.mode)
+        && data.fileCount is int && data.fileCount >= 1 && data.fileCount <= 50
+        && data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 500
+        && data.warningCount is int && data.warningCount >= 0 && data.warningCount <= 1000
+        && data.totalAmount is number
+        && data.currency is string && data.currency.size() > 0 && data.currency.size() <= 12
+        && data.columns is list && data.columns.size() >= 1 && data.columns.size() <= 20
+        && data.summaryRowsJson is string && data.summaryRowsJson.size() <= 200000
+        && data.lineItemRowsJson is string && data.lineItemRowsJson.size() <= 300000
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidCustomSchema(data) {
+      return hasRequiredFields(data, ['ownerId', 'name', 'columns', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'name', 'columns', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.columns is list && data.columns.size() >= 1 && data.columns.size() <= 15
+        && data.columns.toSet().size() == data.columns.size()
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 64;
+    }
+
+    match /userProfiles/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    match /creditTransactions/{txId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /extractions/{extractionId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if false;
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidExtractionBatch(request.resource.data)
+        && areImmutableFieldsUnchanged([
+          'ownerId',
+          'title',
+          'preset',
+          'mode',
+          'fileCount',
+          'pageCount',
+          'currency',
+          'columns',
+          'createdAt'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'summaryRowsJson',
+          'lineItemRowsJson',
+          'warningCount',
+          'totalAmount',
+          'updatedAt'
+        ]);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /customSchemas/{schemaId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidCustomSchema(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidCustomSchema(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'columns',
+          'updatedAt'
+        ]);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

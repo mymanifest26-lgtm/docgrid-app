@@ -1,0 +1,299 @@
+[
+  {
+    "path": "/",
+    "preset": "invoices",
+    "category": "core",
+    "navLabel": "Home",
+    "title": "DocGrid — Batch Convert PDF Invoices & Receipts to Clean Excel",
+    "description": "Upload 10–25 PDF invoices, receipt photos, bank statements, or packing slips at once and export one clean 2-tab Excel workbook. Zero file retention.",
+    "headline": "Turn stacks of PDF invoices & receipts into one clean Excel workbook.",
+    "subheadline": "Upload up to 25 PDFs or photos at once. Extract headers and line items into two linked sheets, catch math mismatches automatically, and export ready for bookkeeping.",
+    "faqs": [
+      {
+        "q": "How are multi-page documents and line items exported?",
+        "a": "Every Excel download includes a Summary sheet (1 row per document) and a Line_Items sheet linked by File_Name and Document_Ref. You can also export Summary only or CSV."
+      },
+      {
+        "q": "Are my uploaded PDFs or receipt photos stored on your servers?",
+        "a": "Never. Original files are processed strictly in memory and discarded immediately after extraction. Only structured table rows are saved to your history, which you can delete anytime."
+      },
+      {
+        "q": "How do document credits work?",
+        "a": "1 credit equals 1 PDF page or 1 receipt photo. Every new Google Sign-In receives 3 free credits with no card required, and you can test sample batches for 0 credits."
+      }
+    ]
+  },
+  {
+    "path": "/pdf-invoice-to-excel",
+    "preset": "invoices",
+    "category": "accounting",
+    "navLabel": "PDF Invoice to Excel",
+    "title": "Batch PDF Invoice to Excel Converter | DocGrid",
+    "description": "Batch convert up to 25 PDF invoices into one clean 2-tab Excel (.xlsx) workbook with Vendor, Invoice #, Tax, Total, and Line Items. Zero file retention.",
+    "headline": "Turn stacks of PDF invoices into one clean Excel workbook.",
+    "subheadline": "Drop up to 25 vendor PDF invoices in one batch. Extract header totals and itemized rows into two linked Excel sheets with automatic Subtotal + Tax verification.",
+    "faqs": [
+      {
+        "q": "Can I combine invoices from different vendors into one Excel sheet?",
+        "a": "Yes. DocGrid normalizes varied invoice layouts into one consistent column structure so you can sort, filter, and pivot across every vendor immediately."
+      },
+      {
+        "q": "What does the amber math audit flag detect?",
+        "a": "DocGrid verifies Subtotal + Tax against Total on each invoice and highlights mismatches so you can fix OCR or vendor billing errors inline before exporting."
+      },
+      {
+        "q": "Are invoice PDFs deleted after conversion?",
+        "a": "Yes. Original PDFs are held only in memory during extraction and purged immediately afterward."
+      }
+    ]
+  },
+  {
+    "path": "/receipt-photo-to-excel",
+    "preset": "receipts",
+    "category": "expenses",
+    "navLabel": "Receipt Photo to Excel",
+    "title": "Receipt Photo to Excel Expense Extractor | DocGrid",
+    "description": "Turn crumpled phone photos and PDFs of receipts into a categorized Excel expense spreadsheet with merchant, date, tax, and total in seconds.",
+    "headline": "Convert messy receipt photos into an organized expense sheet.",
+    "subheadline": "Upload JPG, PNG, WEBP, and PDF receipts together. Extract merchant, date, bookkeeping category, payment method, tax, and line items into one workbook.",
+    "faqs": [
+      {
+        "q": "Can I mix phone photos and PDF receipts in the same batch?",
+        "a": "Yes. Upload up to 25 mixed JPG, PNG, WEBP, and PDF receipts at once and export them into one unified Excel file."
+      },
+      {
+        "q": "How are expense categories assigned?",
+        "a": "Each receipt is categorized into standard expense buckets such as Meals, Travel, Office Supplies, Software, or Utilities, and every cell can be edited inline."
+      },
+      {
+        "q": "Do I need a subscription for one-off tax prep?",
+        "a": "No. You can buy a $9 one-time Starter Pack of 30 credits that never expire, or use the $19/month Pro plan for recurring monthly bookkeeping."
+      }
+    ]
+  },
+  {
+    "path": "/bank-statement-pdf-to-csv",
+    "preset": "bank_statements",
+    "category": "expenses",
+    "navLabel": "Bank Statement PDF to CSV",
+    "title": "PDF Bank Statement to CSV & Excel Converter | DocGrid",
+    "description": "Convert multi-page PDF bank statements into clean CSV and Excel transaction ledgers with opening/closing balances and zero file retention.",
+    "headline": "Convert PDF bank statements into clean CSV & Excel ledgers.",
+    "subheadline": "Capture statement period and opening/closing balances on Sheet 1, plus every individual debit and credit transaction on Sheet 2 ready for accounting import.",
+    "faqs": [
+      {
+        "q": "Where do individual bank transactions appear?",
+        "a": "Summary balances appear on the Summary tab, while every dated debit and credit row is listed cleanly on the Line_Items tab for 1-click CSV or Excel export."
+      },
+      {
+        "q": "Is my bank statement PDF stored anywhere?",
+        "a": "Never. Uploaded statements are processed strictly in memory and discarded immediately after extraction."
+      },
+      {
+        "q": "Can I edit a misread transaction amount before downloading?",
+        "a": "Yes. Every cell in both Summary and Line_Items is editable directly in the grid before you download CSV or .xlsx."
+      }
+    ]
+  },
+  {
+    "path": "/packing-slip-to-excel",
+    "preset": "packing_slips",
+    "category": "logistics",
+    "navLabel": "Packing Slip to Excel",
+    "title": "Packing Slip & Waybill PDF to Excel Extractor | DocGrid",
+    "description": "Batch extract order numbers, tracking IDs, receivers, weights, and item SKU quantities from PDF packing slips into Excel.",
+    "headline": "Extract packing slips and shipping manifests into Excel.",
+    "subheadline": "Batch-read order numbers, tracking numbers, senders, receivers, and SKU quantities from warehouse PDFs into one clean operations workbook.",
+    "faqs": [
+      {
+        "q": "Can I extract SKU quantities across multiple shipments at once?",
+        "a": "Yes. The Line_Items tab lists every SKU and quantity linked back to its Order_Number and File_Name for instant receiving checks or ERP upload."
+      },
+      {
+        "q": "Does this work on photographed paper packing slips?",
+        "a": "Yes. Upload smartphone JPG or PNG photos of paper packing slips alongside digital PDFs in the same batch."
+      }
+    ]
+  },
+  {
+    "path": "/invoice-to-quickbooks-csv",
+    "preset": "invoices",
+    "category": "accounting",
+    "navLabel": "Invoice to QuickBooks CSV",
+    "title": "Convert PDF Invoices to QuickBooks-Ready CSV | DocGrid",
+    "description": "Extract batch PDF vendor invoices into clean CSV and Excel columns formatted for fast QuickBooks Online bill entry and reconciliation.",
+    "headline": "Convert PDF vendor invoices into QuickBooks-ready CSV.",
+    "subheadline": "Stop keying vendor bills by hand. Extract Vendor, Invoice #, Invoice Date, Due Date, Subtotal, Tax, and Total across up to 25 PDFs in seconds.",
+    "faqs": [
+      {
+        "q": "What columns are included for QuickBooks import?",
+        "a": "DocGrid extracts Vendor, Invoice_Number, Invoice_Date, Due_Date, Currency, Subtotal, Tax, Total, plus itemized Line_Items so your bills reconcile cleanly."
+      },
+      {
+        "q": "Can I review and correct numbers before exporting CSV?",
+        "a": "Yes. Click any cell in the audit table to adjust dates, vendor names, or tax totals, then export UTF-8 CSV in one click."
+      }
+    ]
+  },
+  {
+    "path": "/invoice-to-xero-csv",
+    "preset": "invoices",
+    "category": "accounting",
+    "navLabel": "Invoice to Xero CSV",
+    "title": "Convert PDF Invoices to Xero Import CSV & Excel | DocGrid",
+    "description": "Batch extract supplier PDF invoices and itemized line items into clean CSV and Excel sheets ready for Xero bookkeeping.",
+    "headline": "Turn supplier PDF invoices into clean Xero-ready CSV.",
+    "subheadline": "Batch-upload monthly supplier PDFs, verify tax math automatically, and download structured Summary and Line_Items CSV or Excel sheets for Xero.",
+    "faqs": [
+      {
+        "q": "Does DocGrid extract both invoice totals and line items for Xero?",
+        "a": "Yes. Export the Summary sheet for bill-level totals or the Line_Items sheet when you need individual SKU or service descriptions mapped to account codes."
+      },
+      {
+        "q": "How does multi-currency handling work?",
+        "a": "DocGrid extracts the 3-letter ISO currency code (USD, GBP, EUR, AUD, SGD, MYR) into its own Currency column while keeping amounts purely numeric."
+      }
+    ]
+  },
+  {
+    "path": "/purchase-order-pdf-to-excel",
+    "preset": "custom",
+    "category": "accounting",
+    "navLabel": "Purchase Order PDF to Excel",
+    "title": "Batch Purchase Order (PO) PDF to Excel Converter | DocGrid",
+    "description": "Extract PO numbers, buyer details, delivery dates, SKUs, and totals from stacks of PDF purchase orders into one Excel workbook.",
+    "headline": "Extract PDF purchase orders into a clean Excel tracker.",
+    "subheadline": "Upload customer or supplier PO PDFs in bulk. Capture PO numbers, issue dates, ship-to details, line item SKUs, and order totals in one spreadsheet.",
+    "customColumns": ["PO_Number", "Buyer_Name", "Vendor", "Order_Date", "Delivery_Date", "Currency", "Total"],
+    "faqs": [
+      {
+        "q": "Can I customize which Purchase Order fields are extracted?",
+        "a": "Yes. Add or remove columns like Payment_Terms, Ship_To_Address, or Cost_Center and save your PO schema as a reusable template."
+      },
+      {
+        "q": "Are PO line items extracted alongside header details?",
+        "a": "Yes. Every ordered SKU, quantity, unit price, and line total is exported into the linked Line_Items tab."
+      }
+    ]
+  },
+  {
+    "path": "/commercial-invoice-to-excel",
+    "preset": "custom",
+    "category": "logistics",
+    "navLabel": "Commercial Invoice to Excel",
+    "title": "Commercial Invoice & Customs PDF to Excel | DocGrid",
+    "description": "Extract Exporter, Consignee, HS Codes, Incoterms, Currency, and declared values from PDF commercial invoices into Excel.",
+    "headline": "Convert customs commercial invoices into structured Excel.",
+    "subheadline": "Batch-extract shipper, consignee, Incoterms, country of origin, HS codes, and declared totals from cross-border PDF commercial invoices.",
+    "customColumns": ["Invoice_Number", "Shipper", "Consignee", "Incoterms", "Origin_Country", "Currency", "Total"],
+    "faqs": [
+      {
+        "q": "Can I extract HS codes and item descriptions for customs?",
+        "a": "Yes. Line descriptions, quantities, unit prices, and totals appear on the Line_Items sheet, and you can add HS_Code or Net_Weight to your custom columns."
+      },
+      {
+        "q": "Are sensitive trade documents retained after processing?",
+        "a": "No. Original commercial invoice PDFs are discarded from memory immediately after extraction."
+      }
+    ]
+  },
+  {
+    "path": "/utility-bill-to-excel",
+    "preset": "custom",
+    "category": "expenses",
+    "navLabel": "Utility Bill to Excel",
+    "title": "Extract Utility & Telecom Bill PDFs to Excel | DocGrid",
+    "description": "Batch convert electricity, water, internet, and telecom PDF bills into an Excel expense log with account numbers, billing periods, and usage.",
+    "headline": "Turn monthly utility and telecom PDF bills into Excel.",
+    "subheadline": "Track multi-location electricity, water, fiber, and mobile bills without manual entry. Extract provider, account #, billing cycle, tax, and amount due.",
+    "customColumns": ["Provider", "Account_Number", "Billing_Period", "Due_Date", "Usage_Units", "Tax", "Total"],
+    "faqs": [
+      {
+        "q": "Great for property managers and multi-branch businesses?",
+        "a": "Yes. Upload all monthly utility PDFs across properties or stores in one batch and get one clean consolidated Excel workbook."
+      }
+    ]
+  },
+  {
+    "path": "/freight-invoice-to-excel",
+    "preset": "custom",
+    "category": "logistics",
+    "navLabel": "3PL & Freight Invoice to Excel",
+    "title": "3PL & Freight Invoice PDF Audit to Excel | DocGrid",
+    "description": "Extract carrier bills, 3PL fulfillment invoices, airway bills, fuel surcharges, and dim-weight fees from PDFs into an auditable Excel sheet.",
+    "headline": "Audit 3PL and freight carrier PDF invoices in Excel.",
+    "subheadline": "Convert carrier and fulfillment billing PDFs into structured spreadsheets showing shipment references, base freight, surcharges, and line-level charges.",
+    "customColumns": ["Carrier_or_3PL", "Invoice_Number", "Billing_Date", "Shipment_Ref", "Fuel_Surcharge", "Currency", "Total"],
+    "faqs": [
+      {
+        "q": "Can this pull individual shipment surcharge rows from a freight bill?",
+        "a": "Yes. Summary invoice totals land on Sheet 1 while shipment-level charges populate the Line_Items tab for reconciliation against your order exports."
+      }
+    ]
+  },
+  {
+    "path": "/credit-card-statement-to-csv",
+    "preset": "bank_statements",
+    "category": "expenses",
+    "navLabel": "Credit Card Statement to CSV",
+    "title": "Convert Credit Card Statement PDF to CSV & Excel | DocGrid",
+    "description": "Extract corporate and personal credit card PDF statements into clean CSV and Excel expense tables with zero file retention.",
+    "headline": "Convert PDF credit card statements into clean CSV & Excel.",
+    "subheadline": "Pull statement totals on Sheet 1 and every card transaction on Sheet 2—ready for expense categorization, reimbursement, or accounting software.",
+    "faqs": [
+      {
+        "q": "Does it support multi-page business credit card statements?",
+        "a": "Yes. Each page uses 1 credit and all extracted transactions are combined cleanly into one continuous Line_Items table."
+      }
+    ]
+  },
+  {
+    "path": "/expense-report-from-receipts",
+    "preset": "receipts",
+    "category": "expenses",
+    "navLabel": "Receipt Stack to Expense Report",
+    "title": "Turn Stacks of Receipts into a Monthly Expense Report | DocGrid",
+    "description": "Upload travel, meal, and supplier receipts as photos or PDFs and generate a clean Excel expense report with tax totals in seconds.",
+    "headline": "Build a monthly expense report from receipt photos in seconds.",
+    "subheadline": "Drop a month's worth of travel and business receipts into one batch. Export a verified Excel expense summary ready for finance approval or tax filing.",
+    "faqs": [
+      {
+        "q": "Can I fix categories or split notes before submitting to finance?",
+        "a": "Yes. Click any cell in the preview table to adjust Category, Payment_Method, or Tax, then download a clean .xlsx report."
+      }
+    ]
+  },
+  {
+    "path": "/scanned-pdf-table-to-excel",
+    "preset": "custom",
+    "category": "accounting",
+    "navLabel": "Scanned PDF Table to Excel",
+    "title": "Extract Tables from Scanned PDFs & Photos to Excel | DocGrid",
+    "description": "Convert scanned image-based PDFs and document photos into clean, editable Excel spreadsheets with custom column headers.",
+    "headline": "Extract structured tables from scanned PDFs and photos.",
+    "subheadline": "Traditional PDF converters fail on scanned documents. Define the exact columns you need, upload scanned PDFs or images, and download clean Excel sheets.",
+    "customColumns": ["Document_Title", "Document_Number", "Date", "Party_Name", "Subtotal", "Tax", "Total"],
+    "faqs": [
+      {
+        "q": "Does this work on image-only scanned PDFs with no selectable text?",
+        "a": "Yes. DocGrid reads document visuals directly, handling rotated scans, phone photos, and multi-column tables."
+      }
+    ]
+  },
+  {
+    "path": "/bill-of-lading-to-excel",
+    "preset": "packing_slips",
+    "category": "logistics",
+    "navLabel": "Bill of Lading (BOL) to Excel",
+    "title": "Bill of Lading (BOL) PDF to Excel Extractor | DocGrid",
+    "description": "Batch extract BOL numbers, shipper, consignee, carrier tracking IDs, piece counts, and gross weights from PDF Bills of Lading into Excel.",
+    "headline": "Convert Bill of Lading (BOL) PDFs into structured Excel.",
+    "subheadline": "Eliminate manual logistics data entry. Batch-extract BOL numbers, shippers, receivers, tracking IDs, quantities, and weights into one spreadsheet.",
+    "faqs": [
+      {
+        "q": "Are cargo item descriptions and piece counts extracted too?",
+        "a": "Yes. Shipment header fields appear on Summary and individual pallet or SKU lines appear on Line_Items."
+      }
+    ]
+  }
+]

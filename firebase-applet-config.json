@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyCjIOs_pAWDy6e_onEo6yqTTIYZVLJXn-A",
+  "appId": "1:597272220031:web:e9476e7d56e716284d4a4a",
+  "authDomain": "dauntless-toolbox-x5zxv.firebaseapp.com",
+  "messagingSenderId": "597272220031",
+  "projectId": "dauntless-toolbox-x5zxv",
+  "projectNumber": "597272220031",
+  "storageBucket": "dauntless-toolbox-x5zxv.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "docgrid-db"
+}
