@@ -39,6 +39,12 @@ const FREE_SIGNUP_CREDITS = 25;
 const FREE_GUEST_MAX_FILES = 2;
 const FREE_GUEST_MAX_PAGES = 10;
 const ADSENSE_CLIENT_ID = process.env.ADSENSE_CLIENT_ID || '';
+const ADMIN_EMAIL = 'mymanifest26@gmail.com';
+const PAYMENT_LINKS = {
+  starter: process.env.PAYMENT_LINK_STARTER || '',
+  pro: process.env.PAYMENT_LINK_PRO || '',
+  business: process.env.PAYMENT_LINK_BUSINESS || ''
+};
 const guestRateMap = new Map();
 
 function checkGuestRateLimit(ip) {
@@ -165,6 +171,7 @@ async function requireAuth(req, res, next) {
     req.user = {
       uid: decoded.uid,
       email: decoded.email || '',
+      emailVerified: Boolean(decoded.email_verified),
       name: decoded.name || decoded.email || 'User'
     };
     next();
@@ -172,6 +179,13 @@ async function requireAuth(req, res, next) {
     console.error('Token verification failed:', err.message);
     return res.status(401).json({ error: 'Invalid or expired sign-in session. Please sign in again.' });
   }
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.user || req.user.email !== ADMIN_EMAIL || !req.user.emailVerified) {
+    return res.status(403).json({ error: 'Admin access required.' });
+  }
+  next();
 }
 
 async function ensureUserProfile(user) {
@@ -555,7 +569,17 @@ app.get('/api/status', (_req, res) => {
     aiReady: Boolean(genai),
     digitalPdfReady: true,
     engine: genai ? 'vision' : 'digital_pdf',
-    stripeReady: Boolean(stripe && (STRIPE_PRICE_STARTER || STRIPE_PRICE_PRO)),
+    stripeReady: Boolean(
+      (stripe && (STRIPE_PRICE_STARTER || STRIPE_PRICE_PRO)) ||
+        PAYMENT_LINKS.starter ||
+        PAYMENT_LINKS.pro ||
+        PAYMENT_LINKS.business
+    ),
+    paymentLinks: {
+      starter: Boolean(PAYMENT_LINKS.starter),
+      pro: Boolean(PAYMENT_LINKS.pro),
+      business: Boolean(PAYMENT_LINKS.business)
+    },
     freeCredits: FREE_SIGNUP_CREDITS,
     guestMaxFiles: FREE_GUEST_MAX_FILES,
     guestMaxPages: FREE_GUEST_MAX_PAGES,
@@ -918,22 +942,39 @@ app.post('/api/extract', requireAuth, (req, res, next) => {
   }
 });
 
-// Stripe Checkout session creation for Starter ($9 / 30 credits), Pro ($19/mo / 100 credits), Business ($39/mo / 350 credits)
+// Checkout routing: uses public Stripe Payment Links (RM 0 Starter Tier) OR full Stripe Checkout API when configured
 app.post('/api/billing/checkout', requireAuth, async (req, res) => {
   const planKey = req.body?.planKey;
   const planMap = {
-    starter: { priceId: STRIPE_PRICE_STARTER, mode: 'payment', credits: 30 },
-    pro: { priceId: STRIPE_PRICE_PRO, mode: 'subscription', credits: 100 },
-    business: { priceId: STRIPE_PRICE_BUSINESS, mode: 'subscription', credits: 350 }
+    starter: { priceId: STRIPE_PRICE_STARTER, paymentLink: PAYMENT_LINKS.starter, mode: 'payment', credits: 30 },
+    pro: { priceId: STRIPE_PRICE_PRO, paymentLink: PAYMENT_LINKS.pro, mode: 'subscription', credits: 100 },
+    business: { priceId: STRIPE_PRICE_BUSINESS, paymentLink: PAYMENT_LINKS.business, mode: 'subscription', credits: 350 }
   };
   const chosen = planMap[planKey];
   if (!chosen) {
     return res.status(400).json({ error: 'Unknown plan selected.' });
   }
+
+  // Path 1: Direct Stripe Payment Link (zero server secrets required)
+  if (chosen.paymentLink) {
+    try {
+      const target = new URL(chosen.paymentLink);
+      target.searchParams.set('client_reference_id', req.user.uid);
+      if (req.user.email) {
+        target.searchParams.set('prefilled_email', req.user.email);
+      }
+      return res.json({ url: target.toString(), mode: 'payment_link' });
+    } catch {
+      return res.status(500).json({ error: 'Configured Payment Link URL is invalid.' });
+    }
+  }
+
+  // Path 2: Full Stripe API Checkout Session (when Secret Manager keys are mounted)
   if (!stripe || !chosen.priceId) {
     return res.status(503).json({
       code: 'STRIPE_NOT_CONFIGURED',
-      error: 'Online checkout is being finalized. Configure Stripe price IDs to enable live card billing.'
+      error:
+        'Stripe Payment Links are not attached yet. Need credits now? Email mymanifest26@gmail.com with your account email.'
     });
   }
 
@@ -951,10 +992,73 @@ app.post('/api/billing/checkout', requireAuth, async (req, res) => {
         credits: String(chosen.credits)
       }
     });
-    res.json({ url: session.url });
+    res.json({ url: session.url, mode: 'checkout_session' });
   } catch (err) {
     console.error('Stripe checkout error:', err);
     res.status(500).json({ error: 'Unable to create checkout session.' });
+  }
+});
+
+// Admin-only billing fulfillment endpoints (restricted strictly to verified ADMIN_EMAIL)
+app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const search = String(req.query?.q || '').trim().toLowerCase();
+    const snap = await adminDb.collection('userProfiles').limit(100).get();
+    let users = snap.docs.map((d) => d.data());
+    if (search) {
+      users = users.filter(
+        (u) =>
+          String(u.email || '').toLowerCase().includes(search) ||
+          String(u.uid || '').toLowerCase().includes(search) ||
+          String(u.displayName || '').toLowerCase().includes(search)
+      );
+    }
+    users.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    res.json({ users: users.slice(0, 50) });
+  } catch (err) {
+    console.error('Admin user list error:', err);
+    res.status(500).json({ error: 'Failed to load user profiles.' });
+  }
+});
+
+app.post('/api/admin/grant', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const targetUid = String(req.body?.targetUid || '').trim();
+    const planKey = String(req.body?.planKey || 'starter').trim();
+    const creditsToAdd = Number(req.body?.creditsToAdd || 0);
+    const note = String(req.body?.note || '').trim().slice(0, 140);
+
+    if (!targetUid) {
+      return res.status(400).json({ error: 'targetUid is required.' });
+    }
+    if (!Number.isInteger(creditsToAdd) || creditsToAdd < 1 || creditsToAdd > 10000) {
+      return res.status(400).json({ error: 'creditsToAdd must be an integer between 1 and 10000.' });
+    }
+    const allowedPlans = new Set(['free', 'starter', 'pro', 'business']);
+    const safePlan = allowedPlans.has(planKey) ? planKey : 'starter';
+
+    const profileSnap = await adminDb.collection('userProfiles').doc(targetUid).get();
+    if (!profileSnap.exists) {
+      return res.status(404).json({ error: 'Target user profile not found.' });
+    }
+
+    const txType = safePlan === 'pro' || safePlan === 'business' ? 'pro_subscription' : 'pack_purchase';
+    const description =
+      note || `Stripe ${safePlan} payment fulfilled (+${creditsToAdd} credits)`;
+
+    await grantCreditsAtomic({
+      uid: targetUid,
+      creditsToAdd,
+      plan: safePlan,
+      type: txType,
+      description
+    });
+
+    const updated = (await adminDb.collection('userProfiles').doc(targetUid).get()).data();
+    res.json({ ok: true, profile: updated });
+  } catch (err) {
+    console.error('Admin grant error:', err);
+    res.status(500).json({ error: 'Failed to grant credits.' });
   }
 });
 

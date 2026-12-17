@@ -47,6 +47,7 @@ import {
   exportRowsToCsv,
   exportXeroCsv
 } from './exportExcel';
+import { AdminBillingPanel } from './AdminBillingPanel';
 import type {
   CreditTransaction,
   CustomSchema,
@@ -137,9 +138,11 @@ export function App() {
   } | null>(null);
 
   const [aiReady, setAiReady] = useState<boolean | null>(null);
+  const [showAdmin, setShowAdmin] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pricingRef = useRef<HTMLElement | null>(null);
   const historyRef = useRef<HTMLElement | null>(null);
+  const isAdmin = user?.email === 'mymanifest26@gmail.com';
 
   const activeSeoRoute = useMemo(() => getSeoRoute(currentPath), [currentPath]);
   const activePresetDef = PRESETS[preset];
@@ -706,6 +709,16 @@ export function App() {
                   <History size={15} />
                   <span>History</span>
                 </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${showAdmin ? 'btn-dark' : 'btn-secondary'}`}
+                    onClick={() => setShowAdmin((prev) => !prev)}
+                  >
+                    <ShieldCheck size={14} />
+                    <span>Admin Billing</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -778,6 +791,12 @@ export function App() {
               <X size={15} />
             </button>
           </div>
+        )}
+
+        {isAdmin && showAdmin && (
+          <AdminBillingPanel
+            onStatusMessage={(type, text) => setBanner({ type, text })}
+          />
         )}
 
         {aiReady === false && (
